@@ -2551,7 +2551,7 @@
   </main>
 
   <button id="bgmBtn" class="no-pdf" type="button" aria-label="Pause music" onclick="bgmToggle()"></button>
-  <audio id="bgmAudio" preload="none" loop></audio>
+  <audio id="bgmAudio" preload="none" playsinline loop></audio>
   <div id="toast" class="no-pdf" role="status"></div>
 
   <script>
@@ -3029,27 +3029,58 @@
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: .12 });
     document.querySelectorAll('.rv').forEach(n => io.observe(n));
 
-    /* ═════════ BGM (seamless crossfaded loop with fade-in & fade-out) ═════════ */
+    /* ═════════ BGM (seamless crossfaded loop with fade-in & fade-out + iOS unlock) ═════════ */
     const ICON_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
     const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>';
+    const _SILENT_WAV = 'data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
     const _bgmAudio = $('#bgmAudio');
-    let _bgmCtx = null, _bgmGain = null, _bgmBuf = null, _bgmLoading = null;
+    let _bgmCtx = null, _bgmGain = null, _bgmBuf = null, _bgmRaw = null, _bgmDecoding = false, _bgmKeepAlive = null;
     let _bgmPlaying = false, _bgmFallback = false, _bgmResume = false;
     let _bgmNextAt = 0, _bgmStartOff = 0, _bgmPlayDur = 0, _bgmStep = 0, _bgmTimer = 0;
+
+    function _bgmPrefetch() {
+      if (_bgmRaw) return _bgmRaw;
+      _bgmRaw = fetch(BGM_DEFAULT).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+      return _bgmRaw;
+    }
+    window.addEventListener('load', () => { setTimeout(() => { _bgmPrefetch().catch(() => { _bgmRaw = null; }); }, 150); });
 
     function _bgmIcon() {
       const paused = _bgmFallback ? _bgmAudio.paused : !_bgmPlaying;
       $('#bgmBtn').innerHTML = paused ? ICON_PLAY : ICON_PAUSE;
     }
+    function _bgmUnlockIOS() {
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
+      try {
+        if (!_bgmKeepAlive) {
+          _bgmKeepAlive = new Audio(_SILENT_WAV);
+          _bgmKeepAlive.loop = true;
+          _bgmKeepAlive.playsInline = true;
+          _bgmKeepAlive.setAttribute('playsinline', '');
+        }
+        if (_bgmPlaying && _bgmKeepAlive.paused) _bgmKeepAlive.play().catch(() => { });
+      } catch (e) { }
+      if (_bgmCtx) {
+        try {
+          const s = _bgmCtx.createBufferSource();
+          s.buffer = _bgmCtx.createBuffer(1, 1, 22050);
+          s.connect(_bgmCtx.destination);
+          s.start(0);
+        } catch (e) { }
+        if (_bgmCtx.state !== 'running') _bgmCtx.resume().catch(() => { });
+      }
+    }
     function _bgmFallbackStart() {
       _bgmFallback = true;
+      if (_bgmKeepAlive) { try { _bgmKeepAlive.pause(); } catch (e) { } }
       if (!_bgmAudio.dataset.src) { _bgmAudio.dataset.src = BGM_DEFAULT; _bgmAudio.src = BGM_DEFAULT; _bgmAudio.load(); }
-      _bgmAudio.volume = .6;
+      _bgmAudio.volume = .85;
       if (_bgmPlaying) _bgmAudio.play().catch(() => { }).then(_bgmIcon);
       else _bgmIcon();
     }
     function _bgmPump() {
       if (!_bgmCtx || !_bgmBuf || !_bgmPlaying) return;
+      if (_bgmCtx.state !== 'running') { _bgmCtx.resume().catch(() => { }); return; }
       const now = _bgmCtx.currentTime;
       if (_bgmNextAt < now - 0.1) _bgmNextAt = now + 0.02;
       while (_bgmNextAt < now + 3.0) {
@@ -3060,25 +3091,39 @@
         _bgmNextAt += _bgmStep;
       }
     }
+    function _bgmDecode(ab) {
+      return new Promise((res, rej) => {
+        try {
+          const p = _bgmCtx.decodeAudioData(ab.slice(0), res, rej);
+          if (p && typeof p.then === 'function') p.then(res, rej);
+        } catch (e) { rej(e); }
+      });
+    }
     function _bgmLoadAndPlay() {
       if (_bgmBuf) { _bgmPump(); return; }
-      if (_bgmLoading) return;
-      _bgmLoading = fetch(BGM_DEFAULT)
-        .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-        .then(ab => _bgmCtx.decodeAudioData(ab))
+      if (_bgmDecoding) return;
+      _bgmDecoding = true;
+      _bgmPrefetch()
+        .then(ab => _bgmDecode(ab))
         .then(buf => {
           _bgmBuf = buf;
+          _bgmDecoding = false;
           _bgmStartOff = buf.duration > 57.62 ? (2112 / buf.sampleRate) : 0;
           _bgmPlayDur = Math.max(4, Math.min(buf.duration - _bgmStartOff, 57.588));
           _bgmStep = Math.max(2, _bgmPlayDur - 2.0);
           _bgmNextAt = _bgmCtx.currentTime + 0.02;
           if (_bgmPlaying) {
-            if (_bgmCtx.state === 'suspended') _bgmCtx.resume().catch(() => { });
-            _bgmPump();
-            if (!_bgmTimer) _bgmTimer = setInterval(_bgmPump, 500);
+            const kick = () => {
+              if (!_bgmPlaying) return;
+              if (_bgmCtx.state !== 'running') { _bgmFallbackStart(); return; }
+              _bgmPump();
+              if (!_bgmTimer) _bgmTimer = setInterval(_bgmPump, 500);
+            };
+            if (_bgmCtx.state !== 'running') _bgmCtx.resume().then(kick).catch(() => { _bgmFallbackStart(); });
+            else kick();
           }
         })
-        .catch(() => { _bgmFallbackStart(); });
+        .catch(() => { _bgmDecoding = false; _bgmFallbackStart(); });
     }
     function bgmStart() {
       $('#bgmBtn').classList.add('show');
@@ -3091,10 +3136,10 @@
         if (!_bgmCtx) {
           _bgmCtx = new AC();
           _bgmGain = _bgmCtx.createGain();
-          _bgmGain.gain.value = 0.6;
+          _bgmGain.gain.value = 0.85;
           _bgmGain.connect(_bgmCtx.destination);
         }
-        if (_bgmCtx.state === 'suspended') _bgmCtx.resume().catch(() => { });
+        _bgmUnlockIOS();
         _bgmLoadAndPlay();
       } catch (e) { _bgmFallbackStart(); }
     }
@@ -3109,9 +3154,10 @@
       if (_bgmPlaying) {
         _bgmPlaying = false;
         _bgmCtx.suspend().catch(() => { });
+        if (_bgmKeepAlive) _bgmKeepAlive.pause();
       } else {
         _bgmPlaying = true;
-        _bgmCtx.resume().catch(() => { });
+        _bgmUnlockIOS();
         _bgmLoadAndPlay();
       }
       _bgmIcon();
@@ -3124,13 +3170,21 @@
         if (active) {
           _bgmResume = true;
           if (_bgmFallback) _bgmAudio.pause();
-          else if (_bgmCtx) { _bgmPlaying = false; _bgmCtx.suspend().catch(() => { }); }
+          else if (_bgmCtx) {
+            _bgmPlaying = false;
+            _bgmCtx.suspend().catch(() => { });
+            if (_bgmKeepAlive) _bgmKeepAlive.pause();
+          }
           _bgmIcon();
         }
       } else if (_bgmResume) {
         _bgmResume = false;
         if (_bgmFallback) { _bgmPlaying = true; _bgmAudio.play().catch(() => { }); }
-        else if (_bgmCtx) { _bgmPlaying = true; _bgmCtx.resume().catch(() => { }); _bgmLoadAndPlay(); }
+        else if (_bgmCtx) {
+          _bgmPlaying = true;
+          _bgmUnlockIOS();
+          _bgmLoadAndPlay();
+        }
         _bgmIcon();
       }
     });
