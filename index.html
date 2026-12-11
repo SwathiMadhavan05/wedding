@@ -204,7 +204,7 @@
       inset: 0;
       z-index: 9000;
       overflow: hidden;
-      cursor: pointer;
+      cursor: default;
       background: transparent;
       transition: opacity .95s ease, transform .95s ease
     }
@@ -308,6 +308,26 @@
       pointer-events: none;
       animation: sealPulse 2.4s ease-in-out infinite;
       transition: opacity .35s
+    }
+
+    #envelope .env-seal-hit {
+      position: absolute;
+      left: 51%;
+      top: 51.6%;
+      width: max(min(37vw, 178px), 20.8svh);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      transform: translate3d(-50%, -50%, 24px);
+      z-index: 10;
+      background: transparent;
+      border: 0;
+      padding: 0;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent
+    }
+
+    #envelope.playing .env-seal-hit {
+      pointer-events: none
     }
 
     @keyframes sealPulse {
@@ -2182,7 +2202,7 @@
 <body class="locked">
 
   <!-- ═════════ PHYSICAL ENVELOPE INTRO (Separate Antique Gold S & S Seal + Clean Maroon Flaps) ═════════ -->
-  <div id="envelope" class="no-pdf" role="button" tabindex="0" aria-label="Tap the seal to open the invitation">
+  <div id="envelope" class="no-pdf">
     <div class="env-stage">
       <div class="env-3d" aria-hidden="true">
         <div class="env-base"></div>
@@ -2195,6 +2215,7 @@
       <div class="env-seal-pulse" aria-hidden="true"></div>
       <div class="env-shade"></div>
       <div class="tap">TAP THE SEAL</div>
+      <button id="sealHit" class="env-seal-hit" type="button" aria-label="Tap the seal to open the invitation"></button>
     </div>
   </div>
 
@@ -2597,8 +2618,7 @@
       bgmStart();
       setTimeout(finishLanding, 5350);
     }
-    $('#envelope').addEventListener('click', openInvite);
-    $('#envelope').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') openInvite(); });
+    $('#sealHit').addEventListener('click', openInvite);
 
     /* ═══════════ HYPERREALISTIC FLOWER SHOWER ENGINE (on Pull String) ═══════════ */
     const flowerEngine = (function () {
