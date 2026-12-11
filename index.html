@@ -14,6 +14,9 @@
   <meta property="og:image" content="assets/wedding-card.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#4b030f">
+  <link rel="preload" as="image" href="assets/envelope-flaps.jpg" fetchpriority="high">
+  <link rel="preload" as="image" href="assets/wax-seal.png" fetchpriority="high">
+  <script>if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; window.scrollTo(0, 0);</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com">
@@ -75,7 +78,13 @@
 
     body.locked {
       overflow: hidden;
-      height: 100vh
+      height: 100vh;
+      height: 100dvh
+    }
+
+    body.locked:not(.env-opening) .wrap {
+      visibility: hidden;
+      pointer-events: none
     }
 
     img {
@@ -221,7 +230,7 @@
     #envelope .env-flap {
       position: absolute;
       inset: 0;
-      background: url(assets/envelope-flaps.jpg) center center / cover no-repeat;
+      background: #3b050d url(assets/envelope-flaps.jpg) center center / cover no-repeat;
       pointer-events: none
     }
 
@@ -234,7 +243,11 @@
       opacity: 0
     }
 
-    #envelope .env-flap {
+    #envelope:not(.playing) .env-flap {
+      visibility: hidden
+    }
+
+    #envelope.playing .env-flap {
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
       will-change: transform, opacity
@@ -2177,7 +2190,7 @@
         <div class="env-flap env-top"></div>
         <div class="env-flap env-left"></div>
         <div class="env-flap env-right"></div>
-        <img class="env-seal-obj" src="assets/wax-seal.png" alt="">
+        <img class="env-seal-obj" src="assets/wax-seal.png" width="208" height="208" decoding="sync" fetchpriority="high" alt="">
       </div>
       <div class="env-seal-pulse" aria-hidden="true"></div>
       <div class="env-shade"></div>
@@ -2579,6 +2592,7 @@
       if (window.startAutoScroll) startAutoScroll();
       const env = $('#envelope');
       if (env.classList.contains('playing')) return;
+      document.body.classList.add('env-opening');
       env.classList.add('playing');
       bgmStart();
       setTimeout(finishLanding, 5350);
