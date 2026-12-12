@@ -2500,52 +2500,6 @@
         <div class="ev-stack" id="eventList"></div>
       </div>
 
-      <div class="wishes-band" id="wishes">
-        <svg class="wish-lotus rv" width="28" height="18" viewBox="0 0 28 18" fill="none" stroke="currentColor"
-          stroke-width="1.25" aria-hidden="true">
-          <path d="M14 2C11.5 6 11.5 11 14 15C16.5 11 16.5 6 14 2Z" />
-          <path d="M14 15C9 14 5.5 10.5 4.5 5.5C8.5 6 11.5 9.5 14 15Z" />
-          <path d="M14 15C19 14 22.5 10.5 23.5 5.5C19.5 6 16.5 9.5 14 15Z" />
-        </svg>
-        <div class="wish-eyebrow rv"><span>LEAVE A BLESSING</span></div>
-        <h2 class="h-serif rv">Share Your Wishes<span class="wish-sub-script">for the Couple</span></h2>
-        <div id="wishCount">&nbsp;</div>
-        <div class="wish-form no-pdf">
-          <div class="wish-field">
-            <svg class="wish-field-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="1.6" aria-hidden="true">
-              <circle cx="12" cy="8" r="4" />
-              <path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6" />
-            </svg>
-            <input class="input" id="wisherName" maxlength="40" placeholder="Your name">
-          </div>
-          <div class="wish-field">
-            <svg class="wish-field-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              stroke-width="1.6" aria-hidden="true">
-              <path d="M12 20h9" />
-              <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-            </svg>
-            <textarea class="textarea" id="wisherMsg" maxlength="400" placeholder="Write your wish..."></textarea>
-          </div>
-          <button class="wfl-submit" type="button" onclick="sendWish()">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M22 2L11 13" />
-              <path d="M22 2L15 22l-4-9-9-4Z" />
-            </svg>
-            SEND BLESSINGS
-          </button>
-        </div>
-        <div class="wish-heart-div rv" aria-hidden="true">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <path
-              d="M12 21s-7-4.5-9.5-9C.5 8 3 4 7 4c2.2 0 4 1.3 5 3 1-1.7 2.8-3 5-3 4 0 6.5 4 4.5 8-2.5 4.5-9.5 9-9.5 9z" />
-          </svg>
-        </div>
-        <div id="wgrid"></div>
-        <button class="pill no-pdf" id="wishMore" type="button" onclick="showMoreWishes()">LOAD MORE</button>
-      </div>
-
       <footer>
         <div class="eyebrow">With love</div>
         <div class="names">Sarath <em>&amp;</em> Sivani</div>
@@ -2587,7 +2541,6 @@
     const WEDDING_ISO = "2027-01-09T11:00:00+05:30";
     const BGM_DEFAULT = "assets/bgm.m4a?v=6";
     const PDF_FILENAME = "Sarath-and-Sivani-Wedding-Invitation";
-    const WISH_STORAGE = "sarath_sivani_wishes_v1";
 
     /* ═══════════ helpers ═══════════ */
     const $ = s => document.querySelector(s);
@@ -3208,65 +3161,6 @@
         _bgmIcon();
       }
     });
-
-    /* ═════════ Wishes (localStorage) ═════════ */
-    let wishCache = [], wishShown = 0; const PAGE_SIZE = 6;
-    function loadWishStore() {
-      try { return JSON.parse(localStorage.getItem(WISH_STORAGE) || '[]'); } catch (e) { return []; }
-    }
-    function saveWishStore(arr) {
-      try { localStorage.setItem(WISH_STORAGE, JSON.stringify(arr)); } catch (e) { }
-    }
-    function buildWishEl(w) {
-      const d = document.createElement('div'); d.className = 'wish'; d.dataset.key = w.key;
-      const b = document.createElement('b'); b.textContent = w.name || 'Guest';
-      const p = document.createElement('p'); p.textContent = w.msg || '';
-      const m = document.createElement('div'); m.className = 'meta';
-      const t = document.createElement('span'); t.textContent = w.time || '';
-      const h = document.createElement('button'); h.className = 'heart'; h.type = 'button';
-      h.textContent = '♥ ' + (w.likes || 0);
-      h.onclick = () => {
-        let liked = false; try { liked = localStorage.getItem('liked_' + w.key) === '1'; } catch (e) { }
-        if (liked) return;
-        w.likes = (w.likes || 0) + 1;
-        const all = loadWishStore().map(item => item.key === w.key ? w : item);
-        saveWishStore(all);
-        try { localStorage.setItem('liked_' + w.key, '1'); } catch (e) { }
-        h.textContent = '♥ ' + w.likes;
-      };
-      m.append(t, h); d.append(b, p, m);
-      return d;
-    }
-    function fetchWishes() {
-      wishCache = loadWishStore();
-      const total = wishCache.length;
-      $('#wishCount').textContent = total ? total + (total === 1 ? ' WISH & BLESSING' : ' WISHES & BLESSINGS') : '';
-      const g = $('#wgrid'); g.innerHTML = ''; wishShown = 0;
-      showMoreWishes();
-    }
-    function showMoreWishes() {
-      wishCache.slice(wishShown, wishShown + PAGE_SIZE).forEach(w => { $('#wgrid').appendChild(buildWishEl(w)); });
-      wishShown += Math.min(PAGE_SIZE, wishCache.length - wishShown);
-      $('#wishMore').style.display = wishShown < wishCache.length ? 'block' : 'none';
-    }
-    function sendWish() {
-      const name = $('#wisherName').value.trim(), msg = $('#wisherMsg').value.trim();
-      if (!name || !msg) { toast('Please add your name and a wish', true); return; }
-      const data = {
-        key: 'w_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        name: name.slice(0, 40),
-        msg: msg.slice(0, 400),
-        time: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
-        likes: 0
-      };
-      const arr = loadWishStore();
-      arr.unshift(data);
-      saveWishStore(arr);
-      $('#wisherMsg').value = '';
-      toast('Your blessing has been sent 🤍');
-      fetchWishes();
-    }
-    fetchWishes();
 
     /* ═════════ Share + Card + PDF ═════════ */
     function shareInvite() {
